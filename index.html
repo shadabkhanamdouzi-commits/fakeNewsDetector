@@ -1,0 +1,136 @@
+from flask import Flask, request, render_template_string
+
+app = Flask(__name__)
+
+HTML_PAGE = """
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Fake News Detector</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            padding: 40px;
+        }
+        .card {
+            background: white;
+            max-width: 700px;
+            margin: auto;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+        }
+        h1 {
+            text-align: center;
+        }
+        textarea {
+            width: 100%;
+            height: 150px;
+            padding: 15px;
+            font-size: 16px;
+            border-radius: 8px;
+        }
+        button {
+            width: 100%;
+            padding: 15px;
+            margin-top: 15px;
+            font-size: 18px;
+            background: #667eea;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+        }
+        .result {
+            margin-top: 20px;
+            padding: 20px;
+            border-radius: 8px;
+            font-size: 20px;
+            text-align: center;
+        }
+        .fake {
+            background: #ffe6e6;
+            color: #b30000;
+        }
+        .real {
+            background: #e6fff2;
+            color: #006633;
+        }
+        .unknown {
+            background: #fff3cd;
+            color: #856404;
+        }
+    </style>
+</head>
+<body>
+
+<div class="card">
+    <h1>📰 Fake News Detector</h1>
+    <form method="POST">
+        <textarea name="news" placeholder="Paste news here...">{{ text }}</textarea>
+        <button type="submit">Check News</button>
+    </form>
+
+    {% if result %}
+    <div class="result {{ category }}">
+        <strong>{{ result }}</strong><br><br>
+        Fake Indicators: {{ fake_count }} |
+        Trusted Indicators: {{ real_count }}
+    </div>
+    {% endif %}
+</div>
+
+</body>
+</html>
+"""
+
+# Keywords
+FAKE_KEYWORDS = [
+    "kills coronavirus", "instant cure", "100% cure", "miracle",
+    "drink hot water", "no vaccine needed", "home remedy",
+    "guaranteed", "share this", "forward this", "whatsapp message",
+    "scientists shocked", "doctors hate"
+]
+
+REAL_KEYWORDS = [
+    "who", "government", "official", "research",
+    "study shows", "ministry", "verified",
+    "press release", "according to"
+]
+
+@app.route("/", methods=["GET", "POST"])
+def index():
+    result = None
+    category = ""
+    fake_count = 0
+    real_count = 0
+    text = ""
+
+    if request.method == "POST":
+        text = request.form["news"].lower()
+
+        fake_count = sum(1 for word in FAKE_KEYWORDS if word in text)
+        real_count = sum(1 for word in REAL_KEYWORDS if word in text)
+
+        if fake_count > real_count:
+            result = "❌ Fake News"
+            category = "fake"
+        elif real_count > fake_count:
+            result = "✅ Likely Real News"
+            category = "real"
+        else:
+            result = "⚠️ Unverified / Suspicious News"
+            category = "unknown"
+
+    return render_template_string(
+        HTML_PAGE,
+        result=result,
+        category=category,
+        fake_count=fake_count,
+        real_count=real_count,
+        text=text
+    )
+
+if __name__ == "__main__":
+    app.run(debug=True)
